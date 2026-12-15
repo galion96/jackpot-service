@@ -40,10 +40,6 @@ class JackpotTest {
         assertThat(jackpot.wins(0.25)).isFalse();
         assertThat(jackpot.wins(0.99)).isFalse();
         assertThatThrownBy(() -> jackpot.wins(1.0)).isInstanceOf(InvalidValueException.class);
-    }
-
-    @Test
-    void zeroChanceNeverWinsAndFullChanceAlwaysWins() {
         assertThat(Jackpot.create("j", config("1000", "5", "0"), T0).wins(0.0)).isFalse();
         assertThat(Jackpot.create("j", config("1000", "5", "100"), T0).wins(0.999999)).isTrue();
     }

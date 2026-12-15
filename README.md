@@ -179,10 +179,10 @@ back this up. Keying Kafka messages by `jackpotId` keeps all bets of one jackpot
   and locking work unchanged on PostgreSQL/MySQL.
   With a real database the outbox would be read with `FOR UPDATE SKIP LOCKED` to allow several relay
   instances, or replaced by Debezium CDC.
-- The API carries no authentication (none was asked for). The dead-letter re-drive endpoint is
-  therefore off by default (`jackpot.maintenance.enabled=false`); `docker compose` and the `local`
-  profile turn it on. Put it behind operator auth before exposing the service.
-- No authentication: the jackpot configuration endpoints would be admin-only in production.
+- The API carries no authentication (none was asked for). In production the jackpot configuration
+  endpoints would be admin-only and the dead-letter re-drive behind operator auth; until then the
+  re-drive is off by default (`jackpot.maintenance.enabled=false`, on in `docker compose` and the
+  `local` profile).
 - Swagger UI is on for convenience; disable it in production (`springdoc.swagger-ui.enabled=false`).
   The H2 console is only enabled with the `local` profile.
 - Metrics exposed via Micrometer (`jackpot.outbox.published`, `jackpot.outbox.failed`, `jackpot.bets.consumed`,

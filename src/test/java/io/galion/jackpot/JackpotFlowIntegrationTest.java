@@ -8,6 +8,7 @@ import io.galion.jackpot.infrastructure.json.RewardPolicyDto;
 import io.galion.jackpot.infrastructure.web.dto.CreateJackpotRequest;
 import io.galion.jackpot.infrastructure.web.dto.PlaceBetRequest;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -39,6 +40,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -181,13 +183,7 @@ class JackpotFlowIntegrationTest {
         kafka.send(properties.kafka().bets(), "no-such-jackpot",
             json.writeValueAsString(new BetPlacedMessage(betId, "user-1", "no-such-jackpot", BigDecimal.TEN))).get();
 
-        try (var consumer = deadLetterConsumer()) {
-            consumer.subscribe(List.of(properties.kafka().betsDeadLetter()));
-            await().atMost(TIMEOUT).untilAsserted(() -> {
-                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(500));
-                assertThat(records).anySatisfy(r -> assertThat(r.value()).contains(betId));
-            });
-        }
+        awaitDeadLettered(r -> assertThat(r.value()).contains(betId));
 
         assertThatThrownBy(() -> evaluate(betId))
             .isInstanceOfSatisfying(HttpClientErrorException.class,
@@ -256,16 +252,10 @@ class JackpotFlowIntegrationTest {
         String payload = "not-json-" + UUID.randomUUID();
         kafka.send(properties.kafka().bets(), "k", payload).get();
 
-        try (var consumer = deadLetterConsumer()) {
-            consumer.subscribe(List.of(properties.kafka().betsDeadLetter()));
-            await().atMost(TIMEOUT).untilAsserted(() -> {
-                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(500));
-                assertThat(records).anySatisfy(r -> {
-                    assertThat(r.value()).isEqualTo(payload);
-                    assertThat(r.headers().lastHeader("kafka_dlt-exception-fqcn")).isNotNull();
-                });
-            });
-        }
+        awaitDeadLettered(r -> {
+            assertThat(r.value()).isEqualTo(payload);
+            assertThat(r.headers().lastHeader("kafka_dlt-exception-fqcn")).isNotNull();
+        });
     }
 
     @Test
@@ -275,7 +265,7 @@ class JackpotFlowIntegrationTest {
         Instant before = Instant.now().minusSeconds(60);
         kafka.send(properties.kafka().bets(), jackpotId,
             json.writeValueAsString(new BetPlacedMessage(betId, "user-1", jackpotId, new BigDecimal("40")))).get();
-        awaitDeadLettered(betId);
+        awaitDeadLettered(r -> assertThat(r.value()).contains(betId));
 
         api().post().uri("/api/v1/jackpots")
             .body(new CreateJackpotRequest(jackpotId, new BigDecimal("1000"),
@@ -290,17 +280,17 @@ class JackpotFlowIntegrationTest {
     }
 
     @Test
-    void seededJackpotsExistBeforeTheConsumerStarts() {
+    void seedFileJackpotsAreLoaded() {
         assertThat(jackpot("jackpot-fixed").get("currentPool").decimalValue()).isGreaterThanOrEqualTo(new BigDecimal("1000"));
         assertThat(jackpot("jackpot-variable").get("configuration").get("contribution").get("type").asText()).isEqualTo("VARIABLE");
     }
 
-    private void awaitDeadLettered(String betId) {
+    private void awaitDeadLettered(Consumer<ConsumerRecord<String, String>> requirement) {
         try (var consumer = deadLetterConsumer()) {
             consumer.subscribe(List.of(properties.kafka().betsDeadLetter()));
             await().atMost(TIMEOUT).untilAsserted(() -> {
                 ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(500));
-                assertThat(records).anySatisfy(r -> assertThat(r.value()).contains(betId));
+                assertThat(records).anySatisfy(requirement);
             });
         }
     }
