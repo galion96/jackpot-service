@@ -1,0 +1,14 @@
+[
+  {
+    "jackpotId": "jackpot-fixed",
+    "initialPool": 1000.00,
+    "contribution": { "type": "FIXED", "percentage": 5 },
+    "reward": { "type": "FIXED", "chancePercentage": 1 }
+  },
+  {
+    "jackpotId": "jackpot-variable",
+    "initialPool": 5000.00,
+    "contribution": { "type": "VARIABLE", "initialPercentage": 10, "minimumPercentage": 2, "decreasePerPoolUnit": 0.002 },
+    "reward": { "type": "VARIABLE", "initialChancePercentage": 0.5, "increasePerPoolUnit": 0.01, "poolLimit": 15000.00 }
+  }
+]
