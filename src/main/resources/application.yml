@@ -36,6 +36,8 @@ jackpot:
   kafka:
     bets: jackpot-bets
     partitions: 3
+  maintenance:
+    enabled: false
   outbox:
     poll-interval: 2s
     batch-size: 100
@@ -74,3 +76,6 @@ spring:
     console:
       enabled: true
       path: /h2-console
+jackpot:
+  maintenance:
+    enabled: true

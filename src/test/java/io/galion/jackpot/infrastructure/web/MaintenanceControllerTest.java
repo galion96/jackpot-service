@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(MaintenanceController.class)
+@WebMvcTest(controllers = MaintenanceController.class, properties = "jackpot.maintenance.enabled=true")
 class MaintenanceControllerTest {
 
     @Autowired

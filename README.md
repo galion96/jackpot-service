@@ -158,7 +158,8 @@ arrive from other producers (not through this API) get a bet record on consumpti
 **Dead-letter re-drive.** `POST /api/v1/maintenance/dead-letters/redrive?from=<ISO instant>` re-publishes
 every dead-lettered record from that instant on back to `jackpot-bets` (for example after the missing
 jackpot has been created). It runs asynchronously, one run at a time (409 while one is in progress), and
-records that fail again land in the dead-letter topic again.
+records that fail again land in the dead-letter topic again. The endpoint exists only when
+`jackpot.maintenance.enabled=true` (on in `docker compose` and the `local` profile).
 
 **Consistency.** Contribution and evaluation lock the bet row and then the jackpot row
 (`SELECT ... FOR UPDATE`), so concurrent evaluations of the same bet or concurrent contributions to the
@@ -178,8 +179,9 @@ back this up. Keying Kafka messages by `jackpotId` keeps all bets of one jackpot
   and locking work unchanged on PostgreSQL/MySQL.
   With a real database the outbox would be read with `FOR UPDATE SKIP LOCKED` to allow several relay
   instances, or replaced by Debezium CDC.
-- The dead-letter re-drive endpoint has no authentication, like the rest of the API; put it behind
-  the usual operator auth before exposing the service.
+- The API carries no authentication (none was asked for). The dead-letter re-drive endpoint is
+  therefore off by default (`jackpot.maintenance.enabled=false`); `docker compose` and the `local`
+  profile turn it on. Put it behind operator auth before exposing the service.
 - No authentication: the jackpot configuration endpoints would be admin-only in production.
 - Swagger UI is on for convenience; disable it in production (`springdoc.swagger-ui.enabled=false`).
   The H2 console is only enabled with the `local` profile.

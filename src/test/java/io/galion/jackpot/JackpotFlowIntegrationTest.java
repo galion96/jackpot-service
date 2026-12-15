@@ -49,7 +49,7 @@ import static org.awaitility.Awaitility.await;
  * Needs Docker; skipped automatically when Docker is not available.
  */
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "jackpot.maintenance.enabled=true")
 class JackpotFlowIntegrationTest {
 
     @Container

@@ -9,6 +9,7 @@ import org.apache.kafka.clients.consumer.OffsetAndTimestamp;
 import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ import java.util.stream.Collectors;
  * that still fail are dead-lettered again. One run at a time; the run is asynchronous.
  */
 @Service
+@ConditionalOnProperty("jackpot.maintenance.enabled")
 public class DeadLetterRedriveService implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(DeadLetterRedriveService.class);
