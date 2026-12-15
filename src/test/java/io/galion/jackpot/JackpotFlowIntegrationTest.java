@@ -99,6 +99,16 @@ class JackpotFlowIntegrationTest {
     }
 
     @Test
+    void healthReportsKafkaAndDatabase() {
+        JsonNode health = api().get().uri("/actuator/health").retrieve().body(JsonNode.class);
+
+        assertThat(health.get("status").asString()).isEqualTo("UP");
+        assertThat(health.get("components").get("kafka").get("status").asString()).isEqualTo("UP");
+        assertThat(health.get("components").get("kafka").get("details").get("nodes").asInt()).isEqualTo(1);
+        assertThat(health.get("components").get("db").get("status").asString()).isEqualTo("UP");
+    }
+
+    @Test
     void betIsPublishedConsumedContributedAndWinsTheJackpot() {
         String jackpotId = createJackpot("1000", "10", "100");
         String betId = "bet-" + UUID.randomUUID();
