@@ -59,7 +59,7 @@ curl -s -X POST localhost:8080/api/v1/bets -H 'Content-Type: application/json' \
 # 2. the consumer has contributed the bet to the pool (status CONTRIBUTED)
 curl -s localhost:8080/api/v1/bets/bet-1
 
-# 3. evaluate the bet for the jackpot reward
+# 3. evaluate the bet for the jackpot reward (409 until the consumer has contributed it: poll step 2 first)
 curl -s -X POST localhost:8080/api/v1/bets/bet-1/reward-evaluation
 # {"betId":"bet-1","jackpotId":"jackpot-fixed","won":false,"rewardAmount":null,"evaluatedAt":"..."}
 
@@ -111,7 +111,8 @@ A win pays out the whole pool and resets it to the initial value.
 
 A running jackpot is never reconfigured mid-cycle. `PUT /api/v1/jackpots/{id}/configuration` stores the
 new configuration as *pending* with a timestamp; it becomes active, together with its initial pool, the
-moment the current jackpot is won. A later `PUT` replaces an earlier pending change. `GET` shows both the
+moment the current jackpot is won. A later `PUT` replaces an earlier pending change (one pending slot,
+no history: the last decision before the draw wins). `GET` shows both the
 active configuration (with `configurationSince`) and the pending one (with `scheduledAt`).
 
 ## Design
@@ -165,7 +166,9 @@ back this up. Keying Kafka messages by `jackpotId` keeps all bets of one jackpot
 
 ## Trade-offs and what I would do next
 
-- In-memory H2 is required by the brief; the outbox and locking work unchanged on PostgreSQL/MySQL.
+- In-memory H2 is required by the brief, so a restart drops bets, contributions, rewards and any
+  outbox rows not yet sent, while Kafka keeps the consumer offsets (nothing is re-consumed). The outbox
+  and locking work unchanged on PostgreSQL/MySQL.
   With a real database the outbox would be read with `FOR UPDATE SKIP LOCKED` to allow several relay
   instances, or replaced by Debezium CDC.
 - Nothing replays the dead-letter topic yet; an operator tool or a re-drive consumer would be the next step.

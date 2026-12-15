@@ -29,9 +29,14 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -213,6 +218,52 @@ class JackpotFlowIntegrationTest {
         placeBet(second, jackpotId, "100");
         awaitContributed(second);
         assertThat(jackpot(jackpotId).get("currentPool").decimalValue()).isEqualByComparingTo("5050.00");
+    }
+
+    @Test
+    void concurrentEvaluationsOfOneBetPayOutOnce() throws Exception {
+        String jackpotId = createJackpot("1000", "10", "100");
+        String betId = "bet-" + UUID.randomUUID();
+        placeBet(betId, jackpotId, "100");
+        awaitContributed(betId);
+
+        int callers = 8;
+        List<JsonNode> results;
+        try (ExecutorService pool = Executors.newFixedThreadPool(callers)) {
+            List<Future<JsonNode>> futures = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                futures.add(pool.submit(() -> evaluate(betId)));
+            }
+            results = new ArrayList<>();
+            for (Future<JsonNode> future : futures) {
+                results.add(future.get(30, TimeUnit.SECONDS));
+            }
+        }
+
+        assertThat(results).allSatisfy(r -> {
+            assertThat(r.get("won").asBoolean()).isTrue();
+            assertThat(r.get("rewardAmount").decimalValue()).isEqualByComparingTo("1010.00");
+            assertThat(r.get("evaluatedAt")).isEqualTo(results.get(0).get("evaluatedAt"));
+        });
+        assertThat(jackpot(jackpotId).get("currentPool").decimalValue()).isEqualByComparingTo("1000.00");
+        assertThat(bet(betId).get("reward").get("rewardAmount").decimalValue()).isEqualByComparingTo("1010.00");
+    }
+
+    @Test
+    void malformedRecordGoesToDeadLetterTopicUnchangedWithTheFailureInHeaders() throws Exception {
+        String payload = "not-json-" + UUID.randomUUID();
+        kafka.send(properties.kafka().bets(), "k", payload).get();
+
+        try (var consumer = deadLetterConsumer()) {
+            consumer.subscribe(List.of(properties.kafka().betsDeadLetter()));
+            await().atMost(TIMEOUT).untilAsserted(() -> {
+                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(500));
+                assertThat(records).anySatisfy(r -> {
+                    assertThat(r.value()).isEqualTo(payload);
+                    assertThat(r.headers().lastHeader("kafka_dlt-exception-fqcn")).isNotNull();
+                });
+            });
+        }
     }
 
     private KafkaConsumer<String, String> deadLetterConsumer() {
