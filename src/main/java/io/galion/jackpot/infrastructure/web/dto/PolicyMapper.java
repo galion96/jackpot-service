@@ -13,6 +13,8 @@ import io.galion.jackpot.domain.policy.RewardPolicy;
 import io.galion.jackpot.domain.policy.VariableChanceReward;
 import io.galion.jackpot.domain.policy.VariableContribution;
 
+import java.util.Optional;
+
 public final class PolicyMapper {
 
     private PolicyMapper() {
@@ -71,7 +73,7 @@ public final class PolicyMapper {
     }
 
     public static BetResponse toResponse(Bet bet) {
-        return toResponse(new BetDetails(bet, java.util.Optional.empty(), java.util.Optional.empty()));
+        return toResponse(new BetDetails(bet, Optional.empty(), Optional.empty()));
     }
 
     public static BetResponse toResponse(BetDetails details) {

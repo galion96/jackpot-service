@@ -5,6 +5,7 @@ import io.galion.jackpot.application.service.JackpotConfigurationService;
 import io.galion.jackpot.domain.exception.JackpotAlreadyExistsException;
 import io.galion.jackpot.domain.model.Jackpot;
 import io.galion.jackpot.domain.model.JackpotConfiguration;
+import io.galion.jackpot.domain.policy.FixedChanceReward;
 import io.galion.jackpot.domain.policy.FixedContribution;
 import io.galion.jackpot.domain.policy.VariableChanceReward;
 import org.junit.jupiter.api.Test;
@@ -97,10 +98,10 @@ class JackpotControllerTest {
     void schedulingConfigurationReturnsPendingChange() throws Exception {
         Jackpot jackpot = Jackpot.create("j1", new JackpotConfiguration(new BigDecimal("1000"),
             new FixedContribution(new BigDecimal("5")),
-            new io.galion.jackpot.domain.policy.FixedChanceReward(BigDecimal.ONE)), Instant.parse("2026-01-01T00:00:00Z"));
+            new FixedChanceReward(BigDecimal.ONE)), Instant.parse("2026-01-01T00:00:00Z"));
         jackpot.scheduleConfiguration(new JackpotConfiguration(new BigDecimal("2000"),
             new FixedContribution(new BigDecimal("7")),
-            new io.galion.jackpot.domain.policy.FixedChanceReward(BigDecimal.TEN)), Instant.parse("2026-01-02T00:00:00Z"));
+            new FixedChanceReward(BigDecimal.TEN)), Instant.parse("2026-01-02T00:00:00Z"));
         when(jackpots.scheduleConfiguration(any(), any())).thenReturn(jackpot);
 
         mvc.perform(put("/api/v1/jackpots/j1/configuration").contentType(MediaType.APPLICATION_JSON).content("""

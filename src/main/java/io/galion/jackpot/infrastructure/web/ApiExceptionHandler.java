@@ -5,6 +5,7 @@ import io.galion.jackpot.domain.exception.BetNotContributedException;
 import io.galion.jackpot.domain.exception.BetNotFoundException;
 import io.galion.jackpot.domain.exception.JackpotAlreadyExistsException;
 import io.galion.jackpot.domain.exception.JackpotNotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -37,6 +38,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail badRequest(IllegalArgumentException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    /** Two concurrent requests creating the same bet or jackpot: the loser of the race gets a conflict. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ProblemDetail duplicate(DataIntegrityViolationException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Resource already exists");
     }
 
     @Override

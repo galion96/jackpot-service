@@ -1,6 +1,8 @@
 spring:
   application:
     name: jackpot-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
     url: jdbc:h2:mem:jackpot;DB_CLOSE_DELAY=-1
     username: sa
@@ -28,6 +30,9 @@ spring:
     listener:
       ack-mode: record
 
+server:
+  shutdown: graceful
+
 jackpot:
   kafka:
     bets: jackpot-bets
@@ -42,7 +47,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        include: health,info,metrics
   endpoint:
     health:
       show-details: always

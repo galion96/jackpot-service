@@ -15,7 +15,8 @@ jackpot pool and evaluates bets for a jackpot reward.
 docker compose up --build
 ```
 
-Starts Kafka and the service. The API is on <http://localhost:8080>.
+Starts Kafka and the service. The API is on <http://localhost:8080>; if that port is taken,
+`APP_PORT=18080 docker compose up --build` maps it elsewhere.
 
 ### Kafka in Docker, service from the IDE / command line
 

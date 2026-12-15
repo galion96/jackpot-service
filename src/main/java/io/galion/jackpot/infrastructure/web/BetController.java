@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -71,7 +70,6 @@ class BetController {
         @ApiResponse(responseCode = "404", description = "Unknown bet"),
         @ApiResponse(responseCode = "409", description = "Bet has not been contributed to a jackpot yet")
     })
-    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.OK)
     RewardEvaluationResponse evaluateReward(@PathVariable String betId) {
         return PolicyMapper.toResponse(evaluateReward.evaluate(betId));
     }
