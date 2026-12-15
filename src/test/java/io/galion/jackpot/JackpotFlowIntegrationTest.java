@@ -289,6 +289,12 @@ class JackpotFlowIntegrationTest {
         assertThat(bet(betId).get("contribution").get("contributionAmount").decimalValue()).isEqualByComparingTo("4.00");
     }
 
+    @Test
+    void seededJackpotsExistBeforeTheConsumerStarts() {
+        assertThat(jackpot("jackpot-fixed").get("currentPool").decimalValue()).isGreaterThanOrEqualTo(new BigDecimal("1000"));
+        assertThat(jackpot("jackpot-variable").get("configuration").get("contribution").get("type").asText()).isEqualTo("VARIABLE");
+    }
+
     private void awaitDeadLettered(String betId) {
         try (var consumer = deadLetterConsumer()) {
             consumer.subscribe(List.of(properties.kafka().betsDeadLetter()));

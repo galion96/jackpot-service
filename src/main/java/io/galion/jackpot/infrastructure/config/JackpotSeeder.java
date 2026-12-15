@@ -5,8 +5,7 @@ import io.galion.jackpot.infrastructure.web.dto.CreateJackpotRequest;
 import io.galion.jackpot.infrastructure.web.dto.ApiMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
@@ -18,10 +17,11 @@ import java.util.List;
 
 /**
  * Loads the initial jackpots from {@code jackpot.seed-file}. The file uses the same shape
- * as {@code POST /api/v1/jackpots}; jackpots that already exist are left untouched.
+ * as {@code POST /api/v1/jackpots}; jackpots that already exist are left untouched. Seeding
+ * happens before the Kafka listeners start, so a backlog on the topic finds its jackpots.
  */
 @Component
-class JackpotSeeder implements ApplicationRunner {
+class JackpotSeeder implements SmartInitializingSingleton {
 
     private static final Logger log = LoggerFactory.getLogger(JackpotSeeder.class);
 
@@ -39,7 +39,7 @@ class JackpotSeeder implements ApplicationRunner {
     }
 
     @Override
-    public void run(ApplicationArguments args) throws IOException {
+    public void afterSingletonsInstantiated() {
         if (properties.seedFile() == null || properties.seedFile().isBlank()) {
             return;
         }
@@ -51,6 +51,8 @@ class JackpotSeeder implements ApplicationRunner {
         List<CreateJackpotRequest> requests;
         try (InputStream in = resource.getInputStream()) {
             requests = mapper.readerForListOf(CreateJackpotRequest.class).readValue(in);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read jackpot seed file " + properties.seedFile(), e);
         }
         requests.forEach(request -> jackpots.createIfAbsent(ApiMapper.toCommand(request)));
         log.info("Seeded {} jackpot(s) from {}", requests.size(), properties.seedFile());
