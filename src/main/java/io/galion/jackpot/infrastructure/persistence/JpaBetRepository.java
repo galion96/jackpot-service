@@ -29,16 +29,17 @@ class JpaBetRepository implements BetRepository {
     public Bet save(Bet bet) {
         BetEntity entity = jpa.findById(bet.betId())
             .map(existing -> {
-                existing.update(bet.status(), bet.rewardWon(), bet.rewardEvaluatedAt());
+                existing.update(bet.status(), bet.rewardEvaluatedAt());
                 return existing;
             })
             .orElseGet(() -> new BetEntity(bet.betId(), bet.userId(), bet.jackpotId(), bet.amount(),
-                bet.createdAt(), bet.status(), bet.rewardWon(), bet.rewardEvaluatedAt()));
-        return toDomain(jpa.save(entity));
+                bet.createdAt(), bet.status(), bet.rewardEvaluatedAt()));
+        jpa.save(entity);
+        return bet;
     }
 
     private static Bet toDomain(BetEntity e) {
-        return new Bet(e.getBetId(), e.getUserId(), e.getJackpotId(), e.getAmount(), e.getCreatedAt(),
-            e.getStatus(), e.getRewardWon(), e.getRewardEvaluatedAt());
+        return new Bet(e.getId(), e.getUserId(), e.getJackpotId(), e.getAmount(), e.getCreatedAt(),
+            e.getStatus(), e.getRewardEvaluatedAt());
     }
 }

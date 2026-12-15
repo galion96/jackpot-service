@@ -1,12 +1,12 @@
 package io.galion.jackpot.infrastructure.web;
 
-import io.galion.jackpot.application.command.PlaceBetCommand;
+import io.galion.jackpot.application.model.PlaceBetCommand;
 import io.galion.jackpot.application.service.EvaluateRewardService;
 import io.galion.jackpot.application.service.PlaceBetService;
 import io.galion.jackpot.domain.model.Bet;
 import io.galion.jackpot.infrastructure.web.dto.BetResponse;
 import io.galion.jackpot.infrastructure.web.dto.PlaceBetRequest;
-import io.galion.jackpot.infrastructure.web.dto.PolicyMapper;
+import io.galion.jackpot.infrastructure.web.dto.ApiMapper;
 import io.galion.jackpot.infrastructure.web.dto.RewardEvaluationResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.net.URI;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/v1/bets")
@@ -42,13 +42,14 @@ class BetController {
     @ApiResponses({
         @ApiResponse(responseCode = "202", description = "Bet accepted and queued for publishing"),
         @ApiResponse(responseCode = "400", description = "Invalid bet"),
+        @ApiResponse(responseCode = "404", description = "Unknown jackpot"),
         @ApiResponse(responseCode = "409", description = "A different bet with this id already exists")
     })
     ResponseEntity<BetResponse> placeBet(@Valid @RequestBody PlaceBetRequest request) {
         Bet bet = placeBet.place(new PlaceBetCommand(request.betId(), request.userId(), request.jackpotId(), request.betAmount()));
         return ResponseEntity.accepted()
-            .location(URI.create("/api/v1/bets/" + bet.betId()))
-            .body(PolicyMapper.toResponse(bet));
+            .location(ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").build(bet.betId()))
+            .body(ApiMapper.toResponse(bet));
     }
 
     @GetMapping("/{betId}")
@@ -58,7 +59,7 @@ class BetController {
         @ApiResponse(responseCode = "404", description = "Unknown bet")
     })
     BetResponse getBet(@PathVariable String betId) {
-        return PolicyMapper.toResponse(placeBet.details(betId));
+        return ApiMapper.toResponse(placeBet.details(betId));
     }
 
     @PostMapping("/{betId}/reward-evaluation")
@@ -71,6 +72,6 @@ class BetController {
         @ApiResponse(responseCode = "409", description = "Bet has not been contributed to a jackpot yet")
     })
     RewardEvaluationResponse evaluateReward(@PathVariable String betId) {
-        return PolicyMapper.toResponse(evaluateReward.evaluate(betId));
+        return ApiMapper.toResponse(evaluateReward.evaluate(betId));
     }
 }

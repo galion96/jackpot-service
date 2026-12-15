@@ -1,8 +1,9 @@
-package io.galion.jackpot.infrastructure.web.dto;
+package io.galion.jackpot.infrastructure.json;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
@@ -32,5 +33,12 @@ public sealed interface ContributionPolicyDto permits ContributionPolicyDto.Fixe
         @NotNull @DecimalMin("0") @DecimalMax("100") @Schema(example = "2") BigDecimal minimumPercentage,
         @NotNull @DecimalMin("0") @Schema(example = "0.002") BigDecimal decreasePerPoolUnit
     ) implements ContributionPolicyDto {
+
+        @AssertTrue(message = "minimumPercentage must not exceed initialPercentage")
+        @Schema(hidden = true)
+        public boolean isMinimumWithinInitial() {
+            return initialPercentage == null || minimumPercentage == null
+                || minimumPercentage.compareTo(initialPercentage) <= 0;
+        }
     }
 }

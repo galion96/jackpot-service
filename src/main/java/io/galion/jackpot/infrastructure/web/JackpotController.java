@@ -3,9 +3,10 @@ package io.galion.jackpot.infrastructure.web;
 import io.galion.jackpot.application.service.JackpotConfigurationService;
 import io.galion.jackpot.domain.model.Jackpot;
 import io.galion.jackpot.infrastructure.web.dto.CreateJackpotRequest;
-import io.galion.jackpot.infrastructure.web.dto.JackpotConfigurationRequest;
+import io.galion.jackpot.infrastructure.json.JackpotConfigurationDto;
 import io.galion.jackpot.infrastructure.web.dto.JackpotResponse;
-import io.galion.jackpot.infrastructure.web.dto.PolicyMapper;
+import io.galion.jackpot.infrastructure.json.JackpotConfigurationJson;
+import io.galion.jackpot.infrastructure.web.dto.ApiMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.net.URI;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.List;
 
 @RestController
@@ -37,7 +38,7 @@ class JackpotController {
     @GetMapping
     @Operation(summary = "List all jackpots")
     List<JackpotResponse> list() {
-        return jackpots.list().stream().map(PolicyMapper::toResponse).toList();
+        return jackpots.list().stream().map(ApiMapper::toResponse).toList();
     }
 
     @GetMapping("/{jackpotId}")
@@ -47,7 +48,7 @@ class JackpotController {
         @ApiResponse(responseCode = "404", description = "Unknown jackpot")
     })
     JackpotResponse get(@PathVariable String jackpotId) {
-        return PolicyMapper.toResponse(jackpots.get(jackpotId));
+        return ApiMapper.toResponse(jackpots.get(jackpotId));
     }
 
     @PostMapping
@@ -58,9 +59,9 @@ class JackpotController {
         @ApiResponse(responseCode = "409", description = "Jackpot id already exists")
     })
     ResponseEntity<JackpotResponse> create(@Valid @RequestBody CreateJackpotRequest request) {
-        Jackpot jackpot = jackpots.create(PolicyMapper.toCommand(request));
-        return ResponseEntity.created(URI.create("/api/v1/jackpots/" + jackpot.id()))
-            .body(PolicyMapper.toResponse(jackpot));
+        Jackpot jackpot = jackpots.create(ApiMapper.toCommand(request));
+        return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").build(jackpot.id()))
+            .body(ApiMapper.toResponse(jackpot));
     }
 
     @PutMapping("/{jackpotId}/configuration")
@@ -73,7 +74,7 @@ class JackpotController {
         @ApiResponse(responseCode = "404", description = "Unknown jackpot")
     })
     JackpotResponse scheduleConfiguration(@PathVariable String jackpotId,
-                                          @Valid @RequestBody JackpotConfigurationRequest request) {
-        return PolicyMapper.toResponse(jackpots.scheduleConfiguration(jackpotId, PolicyMapper.toDomain(request)));
+                                          @Valid @RequestBody JackpotConfigurationDto request) {
+        return ApiMapper.toResponse(jackpots.scheduleConfiguration(jackpotId, JackpotConfigurationJson.toDomain(request)));
     }
 }

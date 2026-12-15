@@ -22,8 +22,9 @@ class JpaContributionRepository implements ContributionRepository {
 
     @Override
     public JackpotContribution save(JackpotContribution c) {
-        return toDomain(jpa.save(new ContributionEntity(c.betId(), c.userId(), c.jackpotId(), c.stakeAmount(),
-            c.contributionAmount(), c.currentJackpotAmount(), c.createdAt())));
+        jpa.save(new ContributionEntity(c.betId(), c.userId(), c.jackpotId(), c.stakeAmount(),
+            c.contributionAmount(), c.currentJackpotAmount(), c.createdAt()));
+        return c;
     }
 
     private static JackpotContribution toDomain(ContributionEntity e) {

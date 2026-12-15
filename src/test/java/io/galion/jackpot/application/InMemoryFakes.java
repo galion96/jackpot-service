@@ -10,6 +10,10 @@ import io.galion.jackpot.domain.model.Bet;
 import io.galion.jackpot.domain.model.Jackpot;
 import io.galion.jackpot.domain.model.JackpotContribution;
 import io.galion.jackpot.domain.model.JackpotReward;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -114,5 +118,27 @@ final class InMemoryFakes {
 
     static RandomSource rolling(double roll) {
         return () -> roll;
+    }
+
+    /** Runs callbacks directly; the fakes need no transaction. */
+    static TransactionTemplate noTransaction() {
+        return new TransactionTemplate(new AbstractPlatformTransactionManager() {
+            @Override
+            protected Object doGetTransaction() {
+                return new Object();
+            }
+
+            @Override
+            protected void doBegin(Object transaction, TransactionDefinition definition) {
+            }
+
+            @Override
+            protected void doCommit(DefaultTransactionStatus status) {
+            }
+
+            @Override
+            protected void doRollback(DefaultTransactionStatus status) {
+            }
+        });
     }
 }

@@ -1,4 +1,4 @@
-package io.galion.jackpot.application.command;
+package io.galion.jackpot.application.model;
 
 import io.galion.jackpot.domain.model.Bet;
 import io.galion.jackpot.domain.model.JackpotContribution;

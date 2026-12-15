@@ -6,6 +6,7 @@ import io.galion.jackpot.domain.policy.FixedContribution;
 import io.galion.jackpot.domain.policy.VariableChanceReward;
 import io.galion.jackpot.domain.policy.VariableContribution;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -39,6 +40,6 @@ class JackpotConfigurationCodecTest {
         assertThatThrownBy(() -> codec.read("""
                 {"initialPool":1,"contribution":{"type":"MYSTERY"},"reward":{"type":"FIXED","chancePercentage":1}}
                 """))
-            .isInstanceOf(IllegalStateException.class);
+            .isInstanceOf(JacksonException.class);
     }
 }

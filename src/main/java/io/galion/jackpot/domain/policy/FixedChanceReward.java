@@ -1,11 +1,13 @@
 package io.galion.jackpot.domain.policy;
 
+import io.galion.jackpot.domain.model.Guards;
+
 import java.math.BigDecimal;
 
 public record FixedChanceReward(BigDecimal chancePercentage) implements RewardPolicy {
 
     public FixedChanceReward {
-        Percentages.requireValid(chancePercentage, "chancePercentage");
+        Guards.requirePercentage(chancePercentage, "chancePercentage");
     }
 
     @Override

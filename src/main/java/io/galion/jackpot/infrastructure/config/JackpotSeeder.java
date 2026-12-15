@@ -2,7 +2,7 @@ package io.galion.jackpot.infrastructure.config;
 
 import io.galion.jackpot.application.service.JackpotConfigurationService;
 import io.galion.jackpot.infrastructure.web.dto.CreateJackpotRequest;
-import io.galion.jackpot.infrastructure.web.dto.PolicyMapper;
+import io.galion.jackpot.infrastructure.web.dto.ApiMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -28,10 +28,10 @@ class JackpotSeeder implements ApplicationRunner {
     private final JackpotConfigurationService jackpots;
     private final ResourceLoader resources;
     private final ObjectMapper mapper;
-    private final SeedProperties properties;
+    private final JackpotProperties properties;
 
     JackpotSeeder(JackpotConfigurationService jackpots, ResourceLoader resources, ObjectMapper mapper,
-                  SeedProperties properties) {
+                  JackpotProperties properties) {
         this.jackpots = jackpots;
         this.resources = resources;
         this.mapper = mapper;
@@ -50,9 +50,9 @@ class JackpotSeeder implements ApplicationRunner {
         }
         List<CreateJackpotRequest> requests;
         try (InputStream in = resource.getInputStream()) {
-            requests = mapper.readValue(in, mapper.getTypeFactory().constructCollectionType(List.class, CreateJackpotRequest.class));
+            requests = mapper.readerForListOf(CreateJackpotRequest.class).readValue(in);
         }
-        requests.forEach(request -> jackpots.createIfAbsent(PolicyMapper.toCommand(request)));
+        requests.forEach(request -> jackpots.createIfAbsent(ApiMapper.toCommand(request)));
         log.info("Seeded {} jackpot(s) from {}", requests.size(), properties.seedFile());
     }
 }

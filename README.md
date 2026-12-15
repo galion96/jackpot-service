@@ -43,7 +43,7 @@ broker with Testcontainers and is skipped automatically when Docker is not avail
 | Swagger UI | <http://localhost:8080/swagger-ui.html> |
 | OpenAPI JSON | <http://localhost:8080/v3/api-docs> |
 | Health / metrics | <http://localhost:8080/actuator/health>, `/actuator/metrics` |
-| H2 console | <http://localhost:8080/h2-console> (JDBC URL `jdbc:h2:mem:jackpot`, user `sa`, empty password) |
+| H2 console | <http://localhost:8080/h2-console> with the `local` profile only (`./mvnw spring-boot:run -Dspring-boot.run.profiles=local`; JDBC URL `jdbc:h2:mem:jackpot`, user `sa`, empty password) |
 
 Two jackpots are seeded on start-up from [`src/main/resources/jackpots.json`](src/main/resources/jackpots.json):
 `jackpot-fixed` (5 % fixed contribution, 1 % fixed chance) and `jackpot-variable`
@@ -118,28 +118,39 @@ active configuration (with `configurationSince`) and the pending one (with `sche
 
 ```
 io.galion.jackpot
-├── domain            pure Java: Bet, Jackpot, JackpotConfiguration, policies, domain exceptions
+├── domain            pure Java: Bet, Jackpot, JackpotConfiguration, policies, DomainException hierarchy
 ├── application       use cases (PlaceBet, ContributeBet, EvaluateReward, JackpotConfiguration) + ports
-└── infrastructure    adapters: web (REST, DTOs, problem details), persistence (JPA), messaging (outbox, Kafka), config
+└── infrastructure    adapters: web (REST, problem details), json (the one configuration JSON contract),
+                      persistence (JPA + Flyway), messaging (outbox, Kafka), config (properties, seeding)
 ```
 
 Hexagonal layout: the domain and application layers have no Spring Data, Kafka or web types. Ports
 (`BetRepository`, `JackpotRepository`, `BetEventPublisher`, `RandomSource`, ...) are implemented in
 `infrastructure`, which keeps the use cases testable with plain in-memory fakes.
 
+**Errors.** Every deterministic rejection is a `DomainException` with a kind (`NOT_FOUND`, `CONFLICT`,
+`INVALID`); the REST adapter maps the kind to a status and the Kafka error handler treats the whole
+family as not retryable, so a new rule needs no adapter changes.
+
+**One JSON contract.** `infrastructure/json` holds the jackpot configuration shape (polymorphic policy
+DTOs with a `type` discriminator) used by the REST API, the seed file and the database column alike.
+
 **Bet lifecycle.** `RECEIVED` (stored and queued for Kafka) → `CONTRIBUTED` (consumer applied it to the
 pool) → `REWARD_EVALUATED` (drawn once; outcome and timestamp recorded). Each bet is drawn exactly once:
 a repeated evaluation returns the recorded outcome instead of a new draw.
 
-**Publishing: transactional outbox.** `POST /api/v1/bets` writes the bet and an `outbox_messages` row in
-one transaction. `OutboxRelay` polls unpublished rows in order, sends each to `jackpot-bets` (key =
-`jackpotId`, idempotent producer, `acks=all`) and marks it published only after the broker confirms. A
-crash between the two steps causes a redelivery, never a lost event.
+**Publishing: transactional outbox.** `POST /api/v1/bets` validates the jackpot and writes the bet and an
+`outbox_messages` row in one transaction. After the commit `OutboxRelay` drains unpublished rows in id
+order on its own thread (a 2 s poll is the safety net), sends a batch to `jackpot-bets` (key = `jackpotId`,
+idempotent producer, `acks=all`) and marks rows published only after the broker confirms, up to the first
+failed send. A crash between the two steps causes a redelivery, never a lost event. Published rows are
+purged after `jackpot.outbox.retention`.
 
-**Consuming: idempotent, with a dead-letter topic.** The consumer records each contribution exactly once;
-a redelivered bet is skipped. Transient failures are retried (3 × 1 s); unprocessable records (malformed
-JSON, invalid amounts, unknown jackpot) are published to `jackpot-bets.DLT` with the failure in headers.
-Bets that arrive from other producers (not through this API) get a bet record on consumption.
+**Consuming: idempotent, with a dead-letter topic.** Three consumer threads (one per partition) record
+each contribution exactly once; a redelivered bet is skipped. Transient failures are retried with
+exponential backoff (8 attempts, 0.5 s → 30 s); records that can never be processed (malformed JSON,
+invalid data, unknown jackpot) go unchanged to `jackpot-bets-dlt` with the failure in headers. Bets that
+arrive from other producers (not through this API) get a bet record on consumption.
 
 **Consistency.** Contribution and evaluation lock the bet row and then the jackpot row
 (`SELECT ... FOR UPDATE`), so concurrent evaluations of the same bet or concurrent contributions to the
@@ -157,9 +168,9 @@ back this up. Keying Kafka messages by `jackpotId` keeps all bets of one jackpot
 - In-memory H2 is required by the brief; the outbox and locking work unchanged on PostgreSQL/MySQL.
   With a real database the outbox would be read with `FOR UPDATE SKIP LOCKED` to allow several relay
   instances, or replaced by Debezium CDC.
-- The outbox relay is a 500 ms poller; fine here, event-driven wake-up after commit would cut latency.
+- Nothing replays the dead-letter topic yet; an operator tool or a re-drive consumer would be the next step.
 - No authentication: the jackpot configuration endpoints would be admin-only in production.
-- Swagger UI and the H2 console are on for convenience; disable them in production
-  (`springdoc.swagger-ui.enabled=false`, `spring.h2.console.enabled=false`).
+- Swagger UI is on for convenience; disable it in production (`springdoc.swagger-ui.enabled=false`).
+  The H2 console is only enabled with the `local` profile.
 - Metrics exposed via Micrometer (`jackpot.outbox.published`, `jackpot.outbox.failed`, `jackpot.bets.consumed`,
   plus Spring Kafka's own); no tracing yet.

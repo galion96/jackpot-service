@@ -1,7 +1,8 @@
 package io.galion.jackpot.infrastructure.web;
 
-import io.galion.jackpot.application.command.PlaceBetCommand;
-import io.galion.jackpot.application.command.RewardEvaluation;
+import io.galion.jackpot.TestFixtures;
+import io.galion.jackpot.application.model.PlaceBetCommand;
+import io.galion.jackpot.application.model.RewardEvaluation;
 import io.galion.jackpot.application.service.EvaluateRewardService;
 import io.galion.jackpot.application.service.PlaceBetService;
 import io.galion.jackpot.domain.exception.BetConflictException;
@@ -29,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(BetController.class)
 class BetControllerTest {
 
-    private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
+    private static final Instant NOW = TestFixtures.NOW;
 
     @Autowired
     private MockMvc mvc;
@@ -50,7 +51,7 @@ class BetControllerTest {
                     {"betId":"bet-1","userId":"user-1","jackpotId":"jackpot-1","betAmount":100.00}
                     """))
             .andExpect(status().isAccepted())
-            .andExpect(header().string("Location", "/api/v1/bets/bet-1"))
+            .andExpect(header().string("Location", "http://localhost/api/v1/bets/bet-1"))
             .andExpect(jsonPath("$.status").value("RECEIVED"))
             .andExpect(jsonPath("$.betAmount").value(100.00));
     }
@@ -64,6 +65,17 @@ class BetControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors.betId").exists())
             .andExpect(jsonPath("$.errors.betAmount").exists());
+    }
+
+    @Test
+    void idsWithUnsafeCharactersAreRejected() throws Exception {
+        mvc.perform(post("/api/v1/bets").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"betId":"bet 1","userId":"user/1","jackpotId":"jackpot-1","betAmount":5}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors.betId").exists())
+            .andExpect(jsonPath("$.errors.userId").exists());
     }
 
     @Test

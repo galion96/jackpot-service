@@ -1,5 +1,6 @@
 package io.galion.jackpot.application.service;
 
+import io.galion.jackpot.application.model.PlaceBetCommand;
 import io.galion.jackpot.application.port.BetRepository;
 import io.galion.jackpot.application.port.ContributionRepository;
 import io.galion.jackpot.application.port.JackpotRepository;
@@ -40,11 +41,11 @@ public class ContributeBetService {
      * contributed (redelivery) is skipped; a bet for an unknown jackpot is rejected.
      */
     @Transactional
-    public Optional<JackpotContribution> contribute(String betId, String userId, String jackpotId, BigDecimal amount) {
-        Bet bet = bets.findByIdForUpdate(betId)
-            .orElseGet(() -> bets.save(Bet.received(betId, userId, jackpotId, amount, clock.instant())));
+    public Optional<JackpotContribution> contribute(PlaceBetCommand command) {
+        Bet bet = bets.findByIdForUpdate(command.betId())
+            .orElseGet(() -> bets.save(command.toBet(clock.instant())));
         if (bet.status() != BetStatus.RECEIVED) {
-            log.info("Bet {} already contributed, skipping redelivery", betId);
+            log.info("Bet {} already contributed, skipping redelivery", bet.betId());
             return Optional.empty();
         }
 
@@ -57,7 +58,7 @@ public class ContributeBetService {
             bet.betId(), bet.userId(), jackpot.id(), bet.amount(), contributed, jackpot.currentPool(), clock.instant()));
         bet.markContributed();
         bets.save(bet);
-        log.info("Bet {} contributed {} to jackpot {} (pool now {})", betId, contributed, jackpot.id(), jackpot.currentPool());
+        log.info("Bet {} contributed {} to jackpot {} (pool now {})", bet.betId(), contributed, jackpot.id(), jackpot.currentPool());
         return Optional.of(contribution);
     }
 }

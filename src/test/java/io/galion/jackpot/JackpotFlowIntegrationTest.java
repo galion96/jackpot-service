@@ -1,11 +1,17 @@
 package io.galion.jackpot;
 
 import io.galion.jackpot.infrastructure.messaging.kafka.BetPlacedMessage;
-import io.galion.jackpot.infrastructure.messaging.kafka.KafkaTopics;
+import io.galion.jackpot.infrastructure.config.JackpotProperties;
+import io.galion.jackpot.infrastructure.json.ContributionPolicyDto;
+import io.galion.jackpot.infrastructure.json.JackpotConfigurationDto;
+import io.galion.jackpot.infrastructure.json.RewardPolicyDto;
+import io.galion.jackpot.infrastructure.web.dto.CreateJackpotRequest;
+import io.galion.jackpot.infrastructure.web.dto.PlaceBetRequest;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -52,32 +58,40 @@ class JackpotFlowIntegrationTest {
     private KafkaTemplate<String, String> kafka;
 
     @Autowired
-    private KafkaTopics topics;
+    private JackpotProperties properties;
 
     @Autowired
     private JsonMapper json;
 
+    private RestClient api;
+
+    @BeforeEach
+    void createClient() {
+        api = RestClient.builder().baseUrl("http://localhost:" + port).build();
+    }
+
     private RestClient api() {
-        return RestClient.builder().baseUrl("http://localhost:" + port).build();
+        return api;
+    }
+
+    private static JackpotConfigurationDto fixedConfig(String initialPool, String contributionPct, String chancePct) {
+        return new JackpotConfigurationDto(new BigDecimal(initialPool),
+            new ContributionPolicyDto.Fixed(new BigDecimal(contributionPct)),
+            new RewardPolicyDto.Fixed(new BigDecimal(chancePct)));
     }
 
     private String createJackpot(String initialPool, String contributionPct, String chancePct) {
         String id = "it-" + UUID.randomUUID();
-        api().post().uri("/api/v1/jackpots").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-            .body("""
-                {"jackpotId":"%s","initialPool":%s,
-                 "contribution":{"type":"FIXED","percentage":%s},
-                 "reward":{"type":"FIXED","chancePercentage":%s}}
-                """.formatted(id, initialPool, contributionPct, chancePct))
+        JackpotConfigurationDto config = fixedConfig(initialPool, contributionPct, chancePct);
+        api().post().uri("/api/v1/jackpots")
+            .body(new CreateJackpotRequest(id, config.initialPool(), config.contribution(), config.reward()))
             .retrieve().toBodilessEntity();
         return id;
     }
 
     private JsonNode placeBet(String betId, String jackpotId, String amount) {
-        return api().post().uri("/api/v1/bets").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-            .body("""
-                {"betId":"%s","userId":"user-1","jackpotId":"%s","betAmount":%s}
-                """.formatted(betId, jackpotId, amount))
+        return api().post().uri("/api/v1/bets")
+            .body(new PlaceBetRequest(betId, "user-1", jackpotId, new BigDecimal(amount)))
             .retrieve().body(JsonNode.class);
     }
 
@@ -139,8 +153,8 @@ class JackpotFlowIntegrationTest {
         String betId = "bet-" + UUID.randomUUID();
         String payload = json.writeValueAsString(new BetPlacedMessage(betId, "user-7", jackpotId, new BigDecimal("100")));
 
-        kafka.send(topics.bets(), jackpotId, payload).get();
-        kafka.send(topics.bets(), jackpotId, payload).get();
+        kafka.send(properties.kafka().bets(), jackpotId, payload).get();
+        kafka.send(properties.kafka().bets(), jackpotId, payload).get();
         awaitContributed(betId);
 
         String marker = "bet-" + UUID.randomUUID();
@@ -151,12 +165,17 @@ class JackpotFlowIntegrationTest {
     }
 
     @Test
-    void betForUnknownJackpotGoesToDeadLetterTopic() {
+    void betForUnknownJackpotIsRejectedByTheApiAndDeadLetteredWhenItArrivesViaKafka() throws Exception {
         String betId = "bet-" + UUID.randomUUID();
-        placeBet(betId, "no-such-jackpot", "10");
+        assertThatThrownBy(() -> placeBet(betId, "no-such-jackpot", "10"))
+            .isInstanceOfSatisfying(HttpClientErrorException.class,
+                e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+
+        kafka.send(properties.kafka().bets(), "no-such-jackpot",
+            json.writeValueAsString(new BetPlacedMessage(betId, "user-1", "no-such-jackpot", BigDecimal.TEN))).get();
 
         try (var consumer = deadLetterConsumer()) {
-            consumer.subscribe(List.of(topics.betsDeadLetter()));
+            consumer.subscribe(List.of(properties.kafka().betsDeadLetter()));
             await().atMost(TIMEOUT).untilAsserted(() -> {
                 ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(500));
                 assertThat(records).anySatisfy(r -> assertThat(r.value()).contains(betId));
@@ -165,17 +184,14 @@ class JackpotFlowIntegrationTest {
 
         assertThatThrownBy(() -> evaluate(betId))
             .isInstanceOfSatisfying(HttpClientErrorException.class,
-                e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+                e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     @Test
     void pendingConfigurationIsAppliedOnlyAfterTheJackpotIsWon() {
         String jackpotId = createJackpot("1000", "10", "100");
         api().put().uri("/api/v1/jackpots/{id}/configuration", jackpotId)
-            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-            .body("""
-                {"initialPool":5000,"contribution":{"type":"FIXED","percentage":50},"reward":{"type":"FIXED","chancePercentage":100}}
-                """)
+            .body(fixedConfig("5000", "50", "100"))
             .retrieve().toBodilessEntity();
 
         String first = "bet-" + UUID.randomUUID();

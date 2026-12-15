@@ -5,6 +5,7 @@ import io.galion.jackpot.domain.policy.FixedContribution;
 import io.galion.jackpot.domain.policy.PoolState;
 import io.galion.jackpot.domain.policy.VariableChanceReward;
 import io.galion.jackpot.domain.policy.VariableContribution;
+import io.galion.jackpot.domain.exception.InvalidValueException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -42,7 +43,7 @@ class PolicyTest {
     @Test
     void variableContributionRejectsMinimumAboveInitial() {
         assertThatThrownBy(() -> new VariableContribution(new BigDecimal("2"), new BigDecimal("5"), BigDecimal.ONE))
-            .isInstanceOf(IllegalArgumentException.class);
+            .isInstanceOf(InvalidValueException.class);
     }
 
     @Test
@@ -64,9 +65,9 @@ class PolicyTest {
 
     @Test
     void percentagesOutsideZeroToHundredAreRejected() {
-        assertThatThrownBy(() -> new FixedContribution(new BigDecimal("101"))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new FixedChanceReward(new BigDecimal("-1"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new FixedContribution(new BigDecimal("101"))).isInstanceOf(InvalidValueException.class);
+        assertThatThrownBy(() -> new FixedChanceReward(new BigDecimal("-1"))).isInstanceOf(InvalidValueException.class);
         assertThatThrownBy(() -> new VariableChanceReward(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO))
-            .isInstanceOf(IllegalArgumentException.class);
+            .isInstanceOf(InvalidValueException.class);
     }
 }

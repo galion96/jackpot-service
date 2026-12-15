@@ -1,6 +1,8 @@
 package io.galion.jackpot.domain.policy;
 
+import io.galion.jackpot.domain.exception.InvalidValueException;
 import io.galion.jackpot.domain.model.Amounts;
+import io.galion.jackpot.domain.model.Guards;
 
 import java.math.BigDecimal;
 
@@ -14,17 +16,17 @@ public record VariableContribution(BigDecimal initialPercentage,
                                    BigDecimal decreasePerPoolUnit) implements ContributionPolicy {
 
     public VariableContribution {
-        Percentages.requireValid(initialPercentage, "initialPercentage");
-        Percentages.requireValid(minimumPercentage, "minimumPercentage");
-        Percentages.requireNonNegative(decreasePerPoolUnit, "decreasePerPoolUnit");
+        Guards.requirePercentage(initialPercentage, "initialPercentage");
+        Guards.requirePercentage(minimumPercentage, "minimumPercentage");
+        Guards.requireNonNegative(decreasePerPoolUnit, "decreasePerPoolUnit");
         if (minimumPercentage.compareTo(initialPercentage) > 0) {
-            throw new IllegalArgumentException("minimumPercentage must not exceed initialPercentage");
+            throw new InvalidValueException("minimumPercentage must not exceed initialPercentage");
         }
     }
 
     public BigDecimal currentPercentage(PoolState pool) {
         BigDecimal decayed = initialPercentage.subtract(decreasePerPoolUnit.multiply(pool.growth()));
-        return Amounts.clamp(decayed, minimumPercentage, initialPercentage);
+        return decayed.max(minimumPercentage);
     }
 
     @Override

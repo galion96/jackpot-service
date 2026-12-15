@@ -1,13 +1,14 @@
 package io.galion.jackpot.domain.policy;
 
 import io.galion.jackpot.domain.model.Amounts;
+import io.galion.jackpot.domain.model.Guards;
 
 import java.math.BigDecimal;
 
 public record FixedContribution(BigDecimal percentage) implements ContributionPolicy {
 
     public FixedContribution {
-        Percentages.requireValid(percentage, "percentage");
+        Guards.requirePercentage(percentage, "percentage");
     }
 
     @Override

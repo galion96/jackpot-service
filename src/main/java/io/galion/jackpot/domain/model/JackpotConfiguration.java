@@ -11,10 +11,7 @@ public record JackpotConfiguration(BigDecimal initialPool,
                                    RewardPolicy rewardPolicy) {
 
     public JackpotConfiguration {
-        if (initialPool == null || initialPool.signum() < 0) {
-            throw new IllegalArgumentException("initialPool must not be negative");
-        }
-        initialPool = Amounts.money(initialPool);
+        initialPool = Amounts.money(Guards.requireNonNegative(initialPool, "initialPool"));
         Objects.requireNonNull(contributionPolicy, "contributionPolicy");
         Objects.requireNonNull(rewardPolicy, "rewardPolicy");
     }

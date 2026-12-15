@@ -22,7 +22,8 @@ class JpaRewardRepository implements RewardRepository {
 
     @Override
     public JackpotReward save(JackpotReward r) {
-        return toDomain(jpa.save(new RewardEntity(r.betId(), r.userId(), r.jackpotId(), r.rewardAmount(), r.createdAt())));
+        jpa.save(new RewardEntity(r.betId(), r.userId(), r.jackpotId(), r.rewardAmount(), r.createdAt()));
+        return r;
     }
 
     private static JackpotReward toDomain(RewardEntity e) {

@@ -1,6 +1,7 @@
 package io.galion.jackpot.domain.policy;
 
 import io.galion.jackpot.domain.model.Amounts;
+import io.galion.jackpot.domain.model.Guards;
 
 import java.math.BigDecimal;
 
@@ -14,11 +15,9 @@ public record VariableChanceReward(BigDecimal initialChancePercentage,
                                    BigDecimal poolLimit) implements RewardPolicy {
 
     public VariableChanceReward {
-        Percentages.requireValid(initialChancePercentage, "initialChancePercentage");
-        Percentages.requireNonNegative(increasePerPoolUnit, "increasePerPoolUnit");
-        if (poolLimit == null || poolLimit.signum() <= 0) {
-            throw new IllegalArgumentException("poolLimit must be positive");
-        }
+        Guards.requirePercentage(initialChancePercentage, "initialChancePercentage");
+        Guards.requireNonNegative(increasePerPoolUnit, "increasePerPoolUnit");
+        Guards.requirePositive(poolLimit, "poolLimit");
     }
 
     @Override
@@ -27,6 +26,6 @@ public record VariableChanceReward(BigDecimal initialChancePercentage,
             return Amounts.HUNDRED;
         }
         BigDecimal grown = initialChancePercentage.add(increasePerPoolUnit.multiply(pool.growth()));
-        return Amounts.clamp(grown, initialChancePercentage, Amounts.HUNDRED);
+        return grown.min(Amounts.HUNDRED);
     }
 }

@@ -3,15 +3,21 @@ package io.galion.jackpot.infrastructure.persistence;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.DynamicUpdate;
+import org.springframework.data.domain.Persistable;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
+@DynamicUpdate
 @Table(name = "jackpots")
-class JackpotEntity {
+class JackpotEntity implements Persistable<String> {
 
     @Id
     @Column(name = "id", length = 64)
@@ -36,6 +42,9 @@ class JackpotEntity {
     @Column(name = "version", nullable = false)
     private long version;
 
+    @Transient
+    private boolean isNew = true;
+
     protected JackpotEntity() {
     }
 
@@ -58,8 +67,20 @@ class JackpotEntity {
         this.pendingScheduledAt = pendingScheduledAt;
     }
 
-    String getId() {
+    @Override
+    public String getId() {
         return id;
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markPersisted() {
+        isNew = false;
     }
 
     BigDecimal getCurrentPool() {

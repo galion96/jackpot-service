@@ -1,8 +1,8 @@
 package io.galion.jackpot.domain.exception;
 
-public class JackpotAlreadyExistsException extends RuntimeException {
+public class JackpotAlreadyExistsException extends DomainException {
 
     public JackpotAlreadyExistsException(String jackpotId) {
-        super("Jackpot %s already exists".formatted(jackpotId));
+        super(Kind.CONFLICT, "Jackpot %s already exists".formatted(jackpotId));
     }
 }

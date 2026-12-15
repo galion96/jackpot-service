@@ -52,7 +52,8 @@ class JpaJackpotRepository implements JackpotRepository {
             })
             .orElseGet(() -> new JackpotEntity(
                 jackpot.id(), jackpot.currentPool(), configuration, jackpot.configurationSince(), pending, scheduledAt));
-        return toDomain(jpa.save(entity));
+        jpa.save(entity);
+        return jackpot;
     }
 
     private Jackpot toDomain(JackpotEntity entity) {

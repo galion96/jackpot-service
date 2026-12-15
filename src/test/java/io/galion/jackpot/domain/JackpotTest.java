@@ -2,8 +2,8 @@ package io.galion.jackpot.domain;
 
 import io.galion.jackpot.domain.model.Jackpot;
 import io.galion.jackpot.domain.model.JackpotConfiguration;
-import io.galion.jackpot.domain.policy.FixedChanceReward;
-import io.galion.jackpot.domain.policy.FixedContribution;
+import io.galion.jackpot.TestFixtures;
+import io.galion.jackpot.domain.exception.InvalidValueException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -14,12 +14,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class JackpotTest {
 
-    private static final Instant T0 = Instant.parse("2026-01-01T00:00:00Z");
+    private static final Instant T0 = TestFixtures.NOW;
     private static final Instant T1 = Instant.parse("2026-01-02T00:00:00Z");
 
     private static JackpotConfiguration config(String initialPool, String contributionPct, String chancePct) {
-        return new JackpotConfiguration(new BigDecimal(initialPool),
-            new FixedContribution(new BigDecimal(contributionPct)), new FixedChanceReward(new BigDecimal(chancePct)));
+        return TestFixtures.fixedConfig(initialPool, contributionPct, chancePct);
     }
 
     @Test
@@ -40,7 +39,7 @@ class JackpotTest {
         assertThat(jackpot.wins(0.2499)).isTrue();
         assertThat(jackpot.wins(0.25)).isFalse();
         assertThat(jackpot.wins(0.99)).isFalse();
-        assertThatThrownBy(() -> jackpot.wins(1.0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> jackpot.wins(1.0)).isInstanceOf(InvalidValueException.class);
     }
 
     @Test

@@ -15,7 +15,6 @@ create table bets (
     amount      decimal(19, 2) not null,
     created_at  timestamp(6) with time zone not null,
     status              varchar(32)    not null,
-    reward_won          boolean,
     reward_evaluated_at timestamp(6) with time zone
 );
 

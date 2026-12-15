@@ -1,6 +1,7 @@
 package io.galion.jackpot.application;
 
-import io.galion.jackpot.application.command.RewardEvaluation;
+import io.galion.jackpot.application.model.PlaceBetCommand;
+import io.galion.jackpot.application.model.RewardEvaluation;
 import io.galion.jackpot.application.port.RandomSource;
 import io.galion.jackpot.application.service.ContributeBetService;
 import io.galion.jackpot.application.service.EvaluateRewardService;
@@ -9,24 +10,19 @@ import io.galion.jackpot.domain.exception.BetNotFoundException;
 import io.galion.jackpot.domain.model.Bet;
 import io.galion.jackpot.domain.model.BetStatus;
 import io.galion.jackpot.domain.model.Jackpot;
-import io.galion.jackpot.domain.model.JackpotConfiguration;
-import io.galion.jackpot.domain.policy.FixedChanceReward;
-import io.galion.jackpot.domain.policy.FixedContribution;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 
+import static io.galion.jackpot.TestFixtures.CLOCK;
+import static io.galion.jackpot.TestFixtures.NOW;
+import static io.galion.jackpot.TestFixtures.fixedConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class EvaluateRewardServiceTest {
 
-    private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
-    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private final InMemoryFakes.Bets bets = new InMemoryFakes.Bets();
     private final InMemoryFakes.Jackpots jackpots = new InMemoryFakes.Jackpots();
@@ -36,9 +32,8 @@ class EvaluateRewardServiceTest {
 
     @BeforeEach
     void seed() {
-        jackpots.save(Jackpot.create("j1", new JackpotConfiguration(new BigDecimal("1000"),
-            new FixedContribution(new BigDecimal("10")), new FixedChanceReward(new BigDecimal("50"))), NOW));
-        contribute.contribute("b1", "u1", "j1", new BigDecimal("500"));
+        jackpots.save(Jackpot.create("j1", fixedConfig("1000", "10", "50"), NOW));
+        contribute.contribute(new PlaceBetCommand("b1", "u1", "j1", new BigDecimal("500")));
     }
 
     private EvaluateRewardService service(RandomSource random) {
@@ -69,7 +64,7 @@ class EvaluateRewardServiceTest {
         assertThat(result.rewardAmount()).isEmpty();
         assertThat(jackpots.store.get("j1").currentPool()).isEqualByComparingTo("1050.00");
         assertThat(rewards.store).isEmpty();
-        assertThat(bets.store.get("b1").rewardWon()).isFalse();
+        assertThat(bets.store.get("b1").status()).isEqualTo(BetStatus.REWARD_EVALUATED);
     }
 
     @Test

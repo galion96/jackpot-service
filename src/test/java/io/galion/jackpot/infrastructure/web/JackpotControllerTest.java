@@ -1,11 +1,11 @@
 package io.galion.jackpot.infrastructure.web;
 
-import io.galion.jackpot.application.command.CreateJackpotCommand;
+import io.galion.jackpot.TestFixtures;
+import io.galion.jackpot.application.model.CreateJackpotCommand;
 import io.galion.jackpot.application.service.JackpotConfigurationService;
 import io.galion.jackpot.domain.exception.JackpotAlreadyExistsException;
 import io.galion.jackpot.domain.model.Jackpot;
 import io.galion.jackpot.domain.model.JackpotConfiguration;
-import io.galion.jackpot.domain.policy.FixedChanceReward;
 import io.galion.jackpot.domain.policy.FixedContribution;
 import io.galion.jackpot.domain.policy.VariableChanceReward;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ class JackpotControllerTest {
     void createsJackpotFromPolymorphicPolicies() throws Exception {
         when(jackpots.create(any())).thenAnswer(invocation -> {
             CreateJackpotCommand command = invocation.getArgument(0);
-            return Jackpot.create(command.jackpotId(), command.configuration(), Instant.parse("2026-01-01T00:00:00Z"));
+            return Jackpot.create(command.jackpotId(), command.configuration(), TestFixtures.NOW);
         });
 
         mvc.perform(post("/api/v1/jackpots").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
@@ -87,6 +87,17 @@ class JackpotControllerTest {
     }
 
     @Test
+    void minimumAboveInitialPercentageIsBadRequest() throws Exception {
+        mvc.perform(post("/api/v1/jackpots").contentType(MediaType.APPLICATION_JSON).content("""
+                {"jackpotId":"j1","initialPool":1000,
+                 "contribution":{"type":"VARIABLE","initialPercentage":2,"minimumPercentage":5,"decreasePerPoolUnit":0.1},
+                 "reward":{"type":"FIXED","chancePercentage":1}}
+                """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors['contribution.minimumWithinInitial']").exists());
+    }
+
+    @Test
     void duplicateJackpotIsConflict() throws Exception {
         when(jackpots.create(any())).thenThrow(new JackpotAlreadyExistsException("j1"));
 
@@ -96,12 +107,8 @@ class JackpotControllerTest {
 
     @Test
     void schedulingConfigurationReturnsPendingChange() throws Exception {
-        Jackpot jackpot = Jackpot.create("j1", new JackpotConfiguration(new BigDecimal("1000"),
-            new FixedContribution(new BigDecimal("5")),
-            new FixedChanceReward(BigDecimal.ONE)), Instant.parse("2026-01-01T00:00:00Z"));
-        jackpot.scheduleConfiguration(new JackpotConfiguration(new BigDecimal("2000"),
-            new FixedContribution(new BigDecimal("7")),
-            new FixedChanceReward(BigDecimal.TEN)), Instant.parse("2026-01-02T00:00:00Z"));
+        Jackpot jackpot = Jackpot.create("j1", TestFixtures.fixedConfig("1000", "5", "1"), TestFixtures.NOW);
+        jackpot.scheduleConfiguration(TestFixtures.fixedConfig("2000", "7", "10"), Instant.parse("2026-01-02T00:00:00Z"));
         when(jackpots.scheduleConfiguration(any(), any())).thenReturn(jackpot);
 
         mvc.perform(put("/api/v1/jackpots/j1/configuration").contentType(MediaType.APPLICATION_JSON).content("""

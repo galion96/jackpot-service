@@ -1,6 +1,6 @@
 package io.galion.jackpot.application.service;
 
-import io.galion.jackpot.application.command.RewardEvaluation;
+import io.galion.jackpot.application.model.RewardEvaluation;
 import io.galion.jackpot.application.port.BetRepository;
 import io.galion.jackpot.application.port.JackpotRepository;
 import io.galion.jackpot.application.port.RandomSource;
@@ -59,7 +59,7 @@ public class EvaluateRewardService {
             .orElseThrow(() -> new JackpotNotFoundException(bet.jackpotId()));
         Instant now = clock.instant();
         boolean won = jackpot.wins(random.nextRoll());
-        bet.markRewardEvaluated(won, now);
+        bet.markRewardEvaluated(now);
         bets.save(bet);
         if (!won) {
             log.info("Bet {} did not win jackpot {}", bet.betId(), jackpot.id());

@@ -13,8 +13,7 @@ spring:
       ddl-auto: validate
   h2:
     console:
-      enabled: true
-      path: /h2-console
+      enabled: false
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
@@ -28,7 +27,7 @@ spring:
       auto-offset-reset: earliest
       enable-auto-commit: false
     listener:
-      ack-mode: record
+      concurrency: 3
 
 server:
   shutdown: graceful
@@ -38,9 +37,10 @@ jackpot:
     bets: jackpot-bets
     partitions: 3
   outbox:
-    poll-interval: 500ms
+    poll-interval: 2s
     batch-size: 100
     send-timeout: 10s
+    retention: 1h
   seed-file: classpath:jackpots.json
 
 management:
@@ -63,3 +63,14 @@ logging:
   level:
     io.galion.jackpot: INFO
     org.apache.kafka: WARN
+
+---
+# Local development only: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`
+spring:
+  config:
+    activate:
+      on-profile: local
+  h2:
+    console:
+      enabled: true
+      path: /h2-console

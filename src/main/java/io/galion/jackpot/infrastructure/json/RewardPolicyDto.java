@@ -1,4 +1,4 @@
-package io.galion.jackpot.infrastructure.web.dto;
+package io.galion.jackpot.infrastructure.json;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;

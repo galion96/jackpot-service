@@ -1,5 +1,6 @@
 package io.galion.jackpot.domain.model;
 
+import io.galion.jackpot.domain.exception.InvalidValueException;
 import io.galion.jackpot.domain.policy.PoolState;
 
 import java.math.BigDecimal;
@@ -22,10 +23,7 @@ public final class Jackpot {
 
     public Jackpot(String id, JackpotConfiguration configuration, Instant configurationSince,
                    BigDecimal currentPool, PendingConfiguration pendingConfiguration) {
-        if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("id must not be blank");
-        }
-        this.id = id;
+        this.id = Guards.requireText(id, "id");
         this.configuration = Objects.requireNonNull(configuration, "configuration");
         this.configurationSince = Objects.requireNonNull(configurationSince, "configurationSince");
         this.currentPool = Amounts.money(Objects.requireNonNull(currentPool, "currentPool"));
@@ -50,7 +48,7 @@ public final class Jackpot {
     /** {@code roll} is uniform in [0, 1). */
     public boolean wins(double roll) {
         if (roll < 0 || roll >= 1) {
-            throw new IllegalArgumentException("roll must be in [0, 1)");
+            throw new InvalidValueException("roll must be in [0, 1)");
         }
         return BigDecimal.valueOf(roll).multiply(Amounts.HUNDRED).compareTo(winChancePercentage()) < 0;
     }
@@ -72,7 +70,7 @@ public final class Jackpot {
         pendingConfiguration = new PendingConfiguration(next, now);
     }
 
-    public PoolState poolState() {
+    private PoolState poolState() {
         return new PoolState(configuration.initialPool(), currentPool);
     }
 

@@ -6,14 +6,18 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import org.springframework.data.domain.Persistable;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
 @Table(name = "bets")
-class BetEntity {
+class BetEntity implements Persistable<String> {
 
     @Id
     @Column(name = "bet_id", length = 64)
@@ -35,35 +39,45 @@ class BetEntity {
     @Column(name = "status", nullable = false, length = 32)
     private BetStatus status;
 
-    @Column(name = "reward_won")
-    private Boolean rewardWon;
-
     @Column(name = "reward_evaluated_at")
     private Instant rewardEvaluatedAt;
+
+    @Transient
+    private boolean isNew = true;
 
     protected BetEntity() {
     }
 
     BetEntity(String betId, String userId, String jackpotId, BigDecimal amount, Instant createdAt,
-              BetStatus status, Boolean rewardWon, Instant rewardEvaluatedAt) {
+              BetStatus status, Instant rewardEvaluatedAt) {
         this.betId = betId;
         this.userId = userId;
         this.jackpotId = jackpotId;
         this.amount = amount;
         this.createdAt = createdAt;
         this.status = status;
-        this.rewardWon = rewardWon;
         this.rewardEvaluatedAt = rewardEvaluatedAt;
     }
 
-    void update(BetStatus status, Boolean rewardWon, Instant rewardEvaluatedAt) {
+    void update(BetStatus status, Instant rewardEvaluatedAt) {
         this.status = status;
-        this.rewardWon = rewardWon;
         this.rewardEvaluatedAt = rewardEvaluatedAt;
     }
 
-    String getBetId() {
+    @Override
+    public String getId() {
         return betId;
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markPersisted() {
+        isNew = false;
     }
 
     String getUserId() {
@@ -84,10 +98,6 @@ class BetEntity {
 
     BetStatus getStatus() {
         return status;
-    }
-
-    Boolean getRewardWon() {
-        return rewardWon;
     }
 
     Instant getRewardEvaluatedAt() {
