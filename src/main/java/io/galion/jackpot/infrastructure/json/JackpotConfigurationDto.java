@@ -1,7 +1,5 @@
 package io.galion.jackpot.infrastructure.json;
 
-import io.galion.jackpot.infrastructure.json.RewardPolicyDto;
-import io.galion.jackpot.infrastructure.json.ContributionPolicyDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;

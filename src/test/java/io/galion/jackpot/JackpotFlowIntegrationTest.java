@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -29,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -262,6 +264,37 @@ class JackpotFlowIntegrationTest {
                     assertThat(r.value()).isEqualTo(payload);
                     assertThat(r.headers().lastHeader("kafka_dlt-exception-fqcn")).isNotNull();
                 });
+            });
+        }
+    }
+
+    @Test
+    void deadLetteredBetsCanBeRedrivenOnceTheJackpotExists() throws Exception {
+        String jackpotId = "late-" + UUID.randomUUID();
+        String betId = "bet-" + UUID.randomUUID();
+        Instant before = Instant.now().minusSeconds(60);
+        kafka.send(properties.kafka().bets(), jackpotId,
+            json.writeValueAsString(new BetPlacedMessage(betId, "user-1", jackpotId, new BigDecimal("40")))).get();
+        awaitDeadLettered(betId);
+
+        api().post().uri("/api/v1/jackpots")
+            .body(new CreateJackpotRequest(jackpotId, new BigDecimal("1000"),
+                new ContributionPolicyDto.Fixed(new BigDecimal("10")), new RewardPolicyDto.Fixed(BigDecimal.ONE)))
+            .retrieve().toBodilessEntity();
+        ResponseEntity<Void> started = api().post().uri("/api/v1/maintenance/dead-letters/redrive?from={from}", before)
+            .retrieve().toBodilessEntity();
+        assertThat(started.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+
+        awaitContributed(betId);
+        assertThat(bet(betId).get("contribution").get("contributionAmount").decimalValue()).isEqualByComparingTo("4.00");
+    }
+
+    private void awaitDeadLettered(String betId) {
+        try (var consumer = deadLetterConsumer()) {
+            consumer.subscribe(List.of(properties.kafka().betsDeadLetter()));
+            await().atMost(TIMEOUT).untilAsserted(() -> {
+                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(500));
+                assertThat(records).anySatisfy(r -> assertThat(r.value()).contains(betId));
             });
         }
     }

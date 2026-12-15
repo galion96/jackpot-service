@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class EvaluateRewardServiceTest {
 
-
     private final InMemoryFakes.Bets bets = new InMemoryFakes.Bets();
     private final InMemoryFakes.Jackpots jackpots = new InMemoryFakes.Jackpots();
     private final InMemoryFakes.Rewards rewards = new InMemoryFakes.Rewards();

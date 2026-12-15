@@ -21,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ContributeBetServiceTest {
 
-
     private final InMemoryFakes.Bets bets = new InMemoryFakes.Bets();
     private final InMemoryFakes.Jackpots jackpots = new InMemoryFakes.Jackpots();
     private final InMemoryFakes.Contributions contributions = new InMemoryFakes.Contributions();

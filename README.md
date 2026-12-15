@@ -34,7 +34,8 @@ The service connects to `localhost:9092` by default; override with `KAFKA_BOOTST
 ```
 
 Unit and web-slice tests need nothing installed. `JackpotFlowIntegrationTest` starts a Kafka
-broker with Testcontainers and is skipped automatically when Docker is not available.
+broker with Testcontainers and is skipped automatically when Docker is not available. The build
+also runs Checkstyle (`checkstyle.xml`) and fails on any violation.
 
 ## Use
 
@@ -82,6 +83,7 @@ curl -s -X POST localhost:8080/api/v1/jackpots -H 'Content-Type: application/jso
 |---|---|---|
 | `POST` | `/api/v1/bets` | Publish a bet to Kafka (`202`, idempotent per `betId`) |
 | `GET` | `/api/v1/bets/{betId}` | Bet with its contribution and reward |
+| `POST` | `/api/v1/maintenance/dead-letters/redrive?from=` | Re-publish dead-lettered bets recorded since `from` | 202 / 409 |
 | `POST` | `/api/v1/bets/{betId}/reward-evaluation` | Evaluate a contributing bet for the jackpot reward |
 | `GET` | `/api/v1/jackpots` | List jackpots |
 | `GET` | `/api/v1/jackpots/{jackpotId}` | Pool, current win chance, active and pending configuration |
@@ -153,6 +155,11 @@ exponential backoff (8 attempts, 0.5 s → 30 s); records that can never be proc
 invalid data, unknown jackpot) go unchanged to `jackpot-bets-dlt` with the failure in headers. Bets that
 arrive from other producers (not through this API) get a bet record on consumption.
 
+**Dead-letter re-drive.** `POST /api/v1/maintenance/dead-letters/redrive?from=<ISO instant>` re-publishes
+every dead-lettered record from that instant on back to `jackpot-bets` (for example after the missing
+jackpot has been created). It runs asynchronously, one run at a time (409 while one is in progress), and
+records that fail again land in the dead-letter topic again.
+
 **Consistency.** Contribution and evaluation lock the bet row and then the jackpot row
 (`SELECT ... FOR UPDATE`), so concurrent evaluations of the same bet or concurrent contributions to the
 same jackpot serialise correctly. Unique constraints on `bet_id` in the contribution and reward tables
@@ -171,7 +178,8 @@ back this up. Keying Kafka messages by `jackpotId` keeps all bets of one jackpot
   and locking work unchanged on PostgreSQL/MySQL.
   With a real database the outbox would be read with `FOR UPDATE SKIP LOCKED` to allow several relay
   instances, or replaced by Debezium CDC.
-- Nothing replays the dead-letter topic yet; an operator tool or a re-drive consumer would be the next step.
+- The dead-letter re-drive endpoint has no authentication, like the rest of the API; put it behind
+  the usual operator auth before exposing the service.
 - No authentication: the jackpot configuration endpoints would be admin-only in production.
 - Swagger UI is on for convenience; disable it in production (`springdoc.swagger-ui.enabled=false`).
   The H2 console is only enabled with the `local` profile.
